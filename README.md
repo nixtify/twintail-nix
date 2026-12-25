@@ -41,6 +41,14 @@ On NixOS, use the module. It also sets up 64-bit and 32-bit graphics, GameMode a
 }
 ```
 
+The module uses the Nixpkgs of your own configuration, so libraries are shared with the rest of your system instead of being installed a second time. `nix run` and `nix profile` use the tested revision from this repository.
+
+If your Nixpkgs ever causes trouble, switch back to the tested build:
+
+```nix
+programs.twintaillauncher.package = inputs.twintail-nix.packages.${pkgs.stdenv.hostPlatform.system}.twintaillauncher;
+```
+
 On other distributions with Nix, or without the module:
 
 ```bash

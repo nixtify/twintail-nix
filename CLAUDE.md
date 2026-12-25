@@ -18,6 +18,7 @@ Before you start a task, match it against this table and load every skill that a
 - `flake.nix`: version, upstream DEB input, checks, overlay, NixOS module
 - `package.nix`: unwrapped package and FHS environment
 - `patches/`: Winetricks fix for Wine 11
+- `tests/`: NixOS module check
 - `scripts/update.py`: writes the new version and URL to `flake.nix`
 
 ## Rules

@@ -21,10 +21,13 @@
       version = "2.5.5";
       system = "x86_64-linux";
       pkgs = import nixpkgs { inherit system; };
-      package = pkgs.callPackage ./package.nix {
-        src = twintail_x86_64;
-        inherit version;
-      };
+      packageFor =
+        pkgs:
+        pkgs.callPackage ./package.nix {
+          src = twintail_x86_64;
+          inherit version;
+        };
+      package = packageFor pkgs;
     in
     {
       packages.${system} = {
@@ -42,6 +45,13 @@
 
       checks.${system} = {
         inherit package;
+
+        # The module builds with the Nixpkgs of the host, or with the locked one on request.
+        module = import ./tests/module.nix {
+          inherit pkgs self;
+          inherit (nixpkgs.lib) nixosSystem;
+        };
+
         wrapper-runtime = pkgs.runCommand "twintaillauncher-wrapper-runtime" { } ''
           set -euxo pipefail
 
@@ -106,10 +116,7 @@
 
       overlays.default = final: _prev:
         nixpkgs.lib.optionalAttrs (final.stdenv.hostPlatform.system == system) {
-          twintaillauncher = final.callPackage ./package.nix {
-            src = twintail_x86_64;
-            inherit version;
-          };
+          twintaillauncher = packageFor final;
         };
 
       nixosModules.default =
@@ -119,8 +126,21 @@
           hostSystem = pkgs.stdenv.hostPlatform.system;
         in
         {
-          options.programs.twintaillauncher.enable =
-            lib.mkEnableOption "the native TwintailLauncher package";
+          options.programs.twintaillauncher = {
+            enable = lib.mkEnableOption "the native TwintailLauncher package";
+
+            package = lib.mkOption {
+              type = lib.types.package;
+              default = packageFor pkgs;
+              defaultText = lib.literalMD "TwintailLauncher built with the `pkgs` of this configuration";
+              example = lib.literalExpression "inputs.twintail-nix.packages.x86_64-linux.twintaillauncher";
+              description = ''
+                The TwintailLauncher package. By default its libraries come from the `pkgs` of this
+                configuration, so they are shared with the rest of the system. Set it to the example
+                to use the Nixpkgs revision this flake was tested with instead.
+              '';
+            };
+          };
 
           config = lib.mkIf cfg.enable {
             assertions = [
@@ -131,7 +151,7 @@
             ];
 
             environment.systemPackages =
-              lib.optionals (hostSystem == system) [ self.packages.${system}.twintaillauncher ];
+              lib.optionals (hostSystem == system) [ cfg.package ];
 
             # The launcher manages its own Wine/Proton runners and Steam Linux
             # Runtime. The host still has to expose native and 32-bit graphics
